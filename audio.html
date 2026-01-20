@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>🎧 Audio Files Checker</title>
+
+<!-- ZIP library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f7f9;
+    color: #333;
+    max-width: 1000px;
+    margin: 20px auto;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+}
+h1 { text-align: center; color: #2c3e50; }
+textarea {
+    width: 100%;
+    font-size: 16px;
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+button {
+    margin-top: 15px;
+    padding: 12px 25px;
+    font-size: 16px;
+    background-color: #3498db;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+button:hover { background-color: #2980b9; }
+.results {
+    margin-top: 25px;
+    padding: 15px;
+    background: #fff;
+    border-radius: 10px;
+}
+.missing { color: #e74c3c; }
+.extra { color: #f39c12; }
+.success { color: #27ae60; font-weight: bold; }
+.count { font-weight: bold; }
+</style>
+</head>
+
+<body>
+
+<h1>🎧 Audio Files Checker</h1>
+
+<label>📄 Phone numbers (one per line):</label>
+<textarea id="numbers" rows="8" placeholder="998901234
+998907654
+998931111"></textarea>
+
+<br><br>
+
+<label>📁 Upload folder or ZIP file with audio files:</label><br>
+<input type="file" id="audioFiles" webkitdirectory multiple accept=".zip,audio/*">
+
+<br>
+<button onclick="checkFiles()">🔍 CHECK</button>
+
+<div class="results" id="results"></div>
+
+<script>
+async function checkFiles() {
+    const numbersText = document.getElementById('numbers').value.trim();
+    const files = document.getElementById('audioFiles').files;
+    const resultsDiv = document.getElementById('results');
+    resultsDiv.innerHTML = '';
+
+    if (!numbersText) {
+        alert('Please enter phone numbers!');
+        return;
+    }
+    if (files.length === 0) {
+        alert('Please upload a folder or ZIP!');
+        return;
+    }
+
+    const numbers = numbersText
+        .split('\n')
+        .map(n => n.trim())
+        .filter(Boolean);
+
+    const audioNumbers = new Set();
+
+    for (let file of files) {
+        const ext = file.name.split('.').pop().toLowerCase();
+
+        if (ext === 'zip') {
+            const zip = await JSZip.loadAsync(file);
+            zip.forEach((path, entry) => {
+                const filename = entry.name.split('/').pop();
+                const matches = filename.match(/\d{9}/g);
+                if (matches) matches.forEach(n => audioNumbers.add(n));
+            });
+        } else {
+            const matches = file.name.match(/\d{9}/g);
+            if (matches) matches.forEach(n => audioNumbers.add(n));
+        }
+    }
+
+    const missing = numbers.filter(n => !audioNumbers.has(n));
+    const extra = [...audioNumbers].filter(n => !numbers.includes(n));
+
+    /* RESULTS */
+    resultsDiv.innerHTML += `
+        <h2>📌 Missing numbers <span class="count">(${missing.length})</span></h2>
+    `;
+    if (missing.length) {
+        resultsDiv.innerHTML += `<ul class="missing">${missing.map(n => `<li>${n}</li>`).join('')}</ul>`;
+    } else {
+        resultsDiv.innerHTML += `<p class="success">🎉 All numbers have audio files!</p>`;
+    }
+
+    resultsDiv.innerHTML += `
+        <h2>📌 Extra audio numbers <span class="count">(${extra.length})</span></h2>
+    `;
+    if (extra.length) {
+        resultsDiv.innerHTML += `<ul class="extra">${extra.map(n => `<li>${n}</li>`).join('')}</ul>`;
+    } else {
+        resultsDiv.innerHTML += `<p class="success">🎉 No extra audio files found!</p>`;
+    }
+}
+</script>
+
+</body>
+</html>
